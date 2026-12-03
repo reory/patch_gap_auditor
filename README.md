@@ -112,7 +112,12 @@ The report records:
 - **Advisory details for each affected package**
 - **Direct links to OSV vulnerability records**
 
-- Example Output
+### Example Output
+
+The example below shows a completed audit where 8 packages were scanned, 3 vulnerable packages were identified, and 14 total advisories were discovered. 
+
+The report records package metadata, vulnerability counts, advisory identifiers, and direct OSV references for further investigation.
+
 ```JSON
 {
     "audit_date": "2026-12-03T11:09:18+00:00",

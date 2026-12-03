@@ -1,4 +1,4 @@
-# Contributing to Patch-Gap Auditor
+# 🛡️ Contributing to Patch-Gap Auditor
 
 Thank you for considering contributing to this security tool! 
 
