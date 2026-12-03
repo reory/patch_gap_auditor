@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib.metadata import distributions
 
 import requests
@@ -70,7 +70,7 @@ def run_audit(inventory):
         # Report data and save to a JSON file
         report_data = {
             # Timestamp of when security snapshot was taken.
-            "audit_date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            "audit_date": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
             "total_packages": len(inventory),
             "vulnerabilities_found": vulnerabilities_found,
             "packages": inventory

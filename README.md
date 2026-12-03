@@ -52,7 +52,7 @@ Patch Gap Auditor was created to provide a lightweight Software Composition Anal
 ### Create Virtual Environment
 
 ```bash
-python -m venv venv
+uv venv .venv
 ```
 
 ### Activate Environment
@@ -60,19 +60,19 @@ python -m venv venv
 #### Windows
 
 ```bash
-venv\Scripts\activate
+.venv\Scripts\activate
 ```
 
 #### Linux / macOS
 
 ```bash
-source venv/bin/activate
+source .venv/bin/activate
 ```
 
 ### Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 ---
@@ -83,7 +83,7 @@ Run the auditor:
 
 - Execution
 ```bash
-python patch_gap_auditor.py
+uv run python patch_gap_auditor.py
 ```
 The tool will:
 
@@ -99,7 +99,7 @@ The tool will:
 ## 📁 Project Structure
 ```
 patch_gap_auditor/
-├── venv/ 
+├── .venv/ 
 ├── patch_gap_auditor.py   # Main logic (Harvester, Negotiator, Reporter)
 ├── security_audit.json    # Generated audit artefact (Snapshot)
 └── README.md              # Project documentation
