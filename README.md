@@ -21,7 +21,7 @@ The Patch-Gap Auditor is a Software Composition Analysis (SCA) tool. It performs
 - [Project Structure](#-project-structure)
 - [Tech Stack](#-tech-stack)
 - [Challenges & Solutions](#-challenges--solutions)
-- [Roadmap Features](#️-roadmap)
+- [Roadmap Features](#️-roadmap-features)
 
 ---
 
