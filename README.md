@@ -17,6 +17,7 @@ The Patch-Gap Auditor is a Software Composition Analysis (SCA) tool. It performs
 - [Key Features](#-key-features)
 - [Installation & Setup](#️-installation--setup)
 - [Usage](#-usage)
+- [JSON Report](#-json-report)
 - [Project Structure](#-project-structure)
 - [Tech Stack](#-tech-stack)
 - [Challenges & Solutions](#-challenges--solutions)
@@ -41,6 +42,7 @@ Patch Gap Auditor was created to provide a lightweight Software Composition Anal
 - Google OSV integration
 - Batch vulnerability lookups
 - JSON audit report generation
+- Structured JSON security artefacts
 - Security compliance support
 - Software supply chain analysis
 - Dependency vulnerability detection
@@ -85,7 +87,8 @@ Run the auditor:
 ```bash
 uv run python patch_gap_auditor.py
 ```
-The tool will:
+
+The auditor will:
 
 - Discover installed packages.
 - Collect package version metadata.
@@ -93,6 +96,45 @@ The tool will:
 - Match vulnerabilities against installed components.
 - Generate a structured audit report.
 - Export findings to security_audit.json.
+
+---
+
+## 📄 JSON Report
+
+Every audit generates a security_audit.json file containing a structured snapshot of the scanned environment.
+
+The report records:
+
+- **Audit timestamp**
+- **Total packages discovered**
+- **Vulnerable package count**
+- **Total vulnerability findings**
+- **Advisory details for each affected package**
+- **Direct links to OSV vulnerability records**
+
+- Example Output
+```JSON
+{
+    "audit_date": "2026-12-03T11:09:18+00:00",
+    "total_packages": 8,
+    "vulnerable_packages": 3,
+    "vulnerability_findings": 14,
+    "findings": [
+        {
+            "package": "urllib3",
+            "version": "2.6.3",
+            "vulnerability_count": 10,
+            "vulnerabilities": [
+                {
+                    "id": "GHSA-8988-9cw3-xx77",
+                    "summary": "Advisory description",
+                    "url": "https://osv.dev/vulnerability/GHSA-8988-9cw3-xx77"
+                }
+            ]
+        }
+    ]
+}
+```
 
 ---
 
@@ -145,13 +187,13 @@ queries and results.
 
 ## 🛣️ Roadmap Features
 
-- [ ] Historical analysis and snapshot comparison
-- [ ] HTML dashboard visualisations
-- [ ] Slack and Discord notifications
-- [ ] CVSS severity filtering
-- [ ] CSV export support
 - [ ] GitHub Actions integration
+- [ ] Historical analysis and snapshot comparison
+- [ ] CVSS severity filtering
 - [ ] pyproject.toml auditing
+- [ ] CSV export support
+- [ ] CI/CD friendly exit codes
+- [ ] SARIF export support
 
 ---
 

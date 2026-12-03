@@ -1,7 +1,7 @@
 [project]
 name = "patch-gap-auditor"
 version = "0.1.0"
-description = "performs a "Digital Roll Call" of every library in your Python environment and cross-references them against Google's Open Source Vulnerabilities (OSV) database."
+description = "Performs a \"Digital Roll Call\" of every library in your Python environment and cross-references them against Google's Open Source Vulnerabilities database."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

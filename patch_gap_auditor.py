@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 from datetime import UTC, datetime
 from importlib.metadata import distributions
@@ -5,89 +7,191 @@ from importlib.metadata import distributions
 import requests
 from loguru import logger
 
+# Google OSV batch endpoint
+OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 
-def get_installed_inventory():
+EXCLUDED_PACKAGES = {
+    "pip",
+    "setuptools",
+    "wheel",
+}
+
+
+def get_installed_inventory() -> dict[str, str]:
     """
     Scans the local environment and returns a dictionary of {name: version}.
     This is the inventory phase of the project.
     """
 
-    inventory = {dist.metadata['Name']: dist.version for dist in distributions()}
+    # Build package inventory, excluding audit tooling
+    inventory = {
+        dist.metadata['Name']: dist.version 
+        for dist in distributions()
+        if dist.metadata.get("Name") not in EXCLUDED_PACKAGES
+    }
 
-    # Lets filter out the auditor and common small tools
-    # to keep the report clean
-    logger.info(f" Inventory complete. Found len {len(inventory)} packages to audit")
+    # Filter out the auditor and common small tools to keep the report clean
+    logger.info(
+        "📦 Inventory complete. Found {} packages to audit",
+        len(inventory),
+    )
+
     return inventory
 
-def run_audit(inventory):
+
+def build_queries(inventory: dict[str, str]) -> list[dict]:
+    """Build batch query payload for OSV."""
+
+    # Build OSV query payload from installed packages
+    return [
+        {
+            "version": version,
+            "package": {
+                "name": name,
+                "ecosystem": "PyPI",
+            }
+        }
+        for name, version in inventory.items()
+    ]
+
+
+def run_audit(inventory: dict[str, str]) -> None:
     """Negotiate with the API and then Report the findings."""
     
-    # Google OSV batch endpoint
-    url = "https://api.osv.dev/v1/querybatch"
+    logger.info("📡 Querying Google OSV database....")
 
-    # Formatting for the OSV API
-    queries = []
-    for name, version in inventory.items():
-        queries.append({
-            "version": version,
-            "package": {"name": name, "ecosystem": "PyPI"}
-        })
+    findings: list[dict] = []
 
-    logger.info("📡Querying Google OSV Database..")
+    vulnerable_packages = 0
+    vulnerability_findings = 0
 
     try:
-        # Sending all 9 packages in one single batch request
-        # Max 15secs wait
-        response = requests.post(url, json={"queries": queries}, timeout=15)
+        with requests.Session() as session:
+            # Submit batch query to OSV (15 second timeout)
+            response = session.post(
+                OSV_BATCH_URL,
+                json={"queries": build_queries(inventory)},
+                timeout=15,
+            )
+
         response.raise_for_status()
+
         results = response.json().get("results", [])
 
-        vulnerabilities_found = 0
-
-        # Iterate thorugh API results and local names simultaneously
-        for (name, version), result in zip(inventory.items(), results):
+        # Iterate through API results and local names simultaneously
+        for (name, version), result in zip(
+            inventory.items(), 
+            results,
+            strict=False,
+        ):
             vulns = result.get("vulns", [])
-            if vulns:
-                vulnerabilities_found += len(vulns)
-                logger.error(f" 🛑 {name} v{version} is Vulnerable!")
 
-                for v in vulns:
-                    # Provide a specific id and link for the fix
-                    logger.warning(
-                    f" {v['id']}: {v.get('summary', 'No summary available')}")
-                    logger.debug(
-                    f" Fix info: https://osv.dev/vulnerability/{v['id']}")
-            else:
-                logger.success(f" ✅ {name} v{version} is secure")
+            if not vulns:
+                logger.success(
+                    "✅ {} v{} is secure",
+                    name,
+                    version,
+                )
+                continue
+            
+            vulnerable_packages += 1
+            vulnerability_findings += len(vulns)
 
-        # Summary status based on findings
-        if vulnerabilities_found == 0:
-            logger.success(" 🛡️ Audit complete: Your environment is up to date!")
-        else:
-            logger.critical(
-                f"⚠️ Audit complete: Found {vulnerabilities_found} total amount!")
+            logger.error(
+                "🛑 {} v{} is Vulnerable ({} findings)",
+                name,
+                version,
+                len(vulns),
+            )
+
+            package_findings = []
+
+            for vuln in vulns:
+                vuln_id = vuln.get("id", "UNKNOWN")
+
+                summary = (
+                    vuln.get("summary")
+                    or vuln.get("details")
+                    or "No advisory description available."
+                )
+
+                advisory_url = (f"https://osv.dev/vulnerability/{vuln_id}")
+                
+                logger.warning(
+                        "⚠️ {}: {}",
+                        vuln_id,
+                        summary,
+                )
+                
+                logger.info("     Advisory: {}",
+                    advisory_url,
+                )
+
+                package_findings.append(
+                    {
+                        "id": vuln_id,
+                        "summary": summary,
+                        "url": advisory_url,
+                    }
+                )
+
+            # Record vulnerability data for JSON export
+            findings.append(
+                {
+                    "package": name,
+                    "version": version,
+                    "vulnerability_count": len(vulns),
+                    "vulnerabilities": package_findings,
+                }
+            )
 
         # Report data and save to a JSON file
         report_data = {
-            # Timestamp of when security snapshot was taken.
-            "audit_date": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
+            "audit_date": datetime.now(UTC).isoformat(),
             "total_packages": len(inventory),
-            "vulnerabilities_found": vulnerabilities_found,
-            "packages": inventory
+            "vulnerable_packages": vulnerable_packages,
+            "vulnerability_findings": vulnerability_findings,
+            "findings": findings,
         }
-        # Write the data to a local file (JSON)
-        with open("security_audit.json", "w", ) as f:
-            json.dump(report_data, f, indent=4)
-            logger.info(" 🗒️ Security report exported to security_audit.json")
 
-    # If connection fails please investigate why
-    except requests.exceptions.RequestException as e:
-        logger.critical(f" 🛑 Connection failed: Please investigate {e}")
+        # Write the data to a local file (JSON)
+        with open("security_audit.json", "w", encoding="utf-8") as file:
+            json.dump(report_data, file, indent=4)
+
+        if vulnerability_findings == 0:
+            logger.success(
+                "🛡️ Audit complete. No vulnerabilites detected."
+            )
+
+        else:
+            logger.critical(
+                "⚠️ Audit complete. {} vulnerable packages, {} advisories found.",
+                vulnerable_packages,
+                vulnerability_findings,
+            )
+
+        logger.info(" 🗒️ Security report exported to security_audit.json")
+
+    except requests.exceptions.Timeout:
+        logger.critical(
+            "🛑 Request timed out while contacting OSV."
+        )
+
+    except requests.exceptions.RequestException as error:
+        logger.critical(
+            " 🛑 Connection failed: Please investigate {}",
+            error,
+        )
+
+    except json.JSONDecodeError:
+        logger.critical(
+            "🛑 Invalid JSON response received from OSV."
+        )
 
 if __name__ == "__main__":
 
     # Gather data
-    current_packages = get_installed_inventory()
+    inventory = get_installed_inventory()
     
     # Execute audit
-    run_audit(current_packages)
+    run_audit(inventory)
